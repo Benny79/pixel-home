@@ -6,6 +6,11 @@ doors open, people and pets walk around, and the quest log keeps score.
 It's two files: `index.html` (the app) and `house.js` (your house). It opens with a
 sample house in demo mode, so you can play with it before connecting anything.
 
+## Download
+
+Click the green **Code** button at the top of this page → **Download ZIP**, then unzip it.
+Or with git: `git clone https://github.com/Benny79/pixel-home.git`
+
 ## What's inside
 
 | File | What it is |
