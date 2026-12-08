@@ -1,0 +1,76 @@
+# =====================================================================
+#  CHRISTMAS LIGHTS SCHEDULE  (example — edit before use)
+# ---------------------------------------------------------------------
+#  Turns all your holiday light plugs on and off together:
+#    • from sunset (or ~45 min earlier on a gloomy day) until midnight
+#    • from 6:00 AM until sunrise (or ~45 min later on a gloomy day)
+#    • any time it is snowing
+#    • all day on Christmas Eve and Christmas Day
+#    • only in season: the day after Thanksgiving through January 6
+#  If you switch a plug by hand, it stays that way until the schedule
+#  next changes.
+#
+#  HOW TO INSTALL (pick one)
+#   A) Packages (easiest): put this file in /config/packages/ and make
+#      sure configuration.yaml has:
+#          homeassistant:
+#            packages: !include_dir_named packages
+#      Then Developer tools → YAML → Check configuration → Restart.
+#   B) UI: create the sensor under Settings → Devices & services →
+#      Helpers → Create helper → Template → Binary sensor, pasting the
+#      "state" template below. Then create the automation and switch
+#      its editor to YAML (⋮ → Edit in YAML) and paste the automation.
+#
+#  WHAT TO CHANGE
+#   1. weather.forecast_home → your weather entity
+#   2. The list of switches under "target" → your light plugs/switches
+#   3. Times, the gloomy offset (elevation 6) and season dates if you like
+#
+#  In Pixel Home: Build → Seasonal → place a tree/wreath/etc → select it
+#  → "Powered by" → pick the same switch, and it lights up on the map.
+# =====================================================================
+
+template:
+  - binary_sensor:
+      - name: "Christmas Lights Schedule"
+        unique_id: christmas_lights_schedule
+        icon: mdi:pine-tree
+        state: >
+          {% set w = states('weather.forecast_home') %}
+          {% set gloomy = w in ['cloudy', 'rainy', 'pouring', 'snowy', 'snowy-rainy', 'fog', 'hail', 'lightning', 'lightning-rainy'] %}
+          {% set snowing = w in ['snowy', 'snowy-rainy'] %}
+          {# Sun at 6° is roughly 45 minutes from sunset/sunrise #}
+          {% set elev = state_attr('sun.sun', 'elevation') | float(0) %}
+          {% set dark = elev < (6 if gloomy else 0) %}
+          {% set h = now().hour %}
+          {% set evening = dark and h >= 12 %}
+          {% set morning = dark and 6 <= h < 12 %}
+          {# Season: day after Thanksgiving (4th Thursday of November) to Jan 6 #}
+          {% set m, d = now().month, now().day %}
+          {% set nov1 = strptime(now().year ~ '-11-01', '%Y-%m-%d') %}
+          {% set thanksgiving = 1 + ((3 - nov1.weekday()) % 7) + 21 %}
+          {% set in_season = (m == 11 and d > thanksgiving) or m == 12 or (m == 1 and d <= 6) %}
+          {% set holiday = m == 12 and d in [24, 25] %}
+          {{ in_season and (holiday or snowing or evening or morning) }}
+
+automation:
+  - id: christmas_lights_follow_schedule
+    alias: "Christmas lights - follow schedule"
+    description: >
+      Turns the holiday light switches on/off with the Christmas Lights
+      Schedule sensor. Manual changes hold until the schedule next flips.
+    mode: restart
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.christmas_lights_schedule
+        to: ["on", "off"]
+      - trigger: homeassistant
+        event: start
+    actions:
+      - action: "switch.turn_{{ 'on' if is_state('binary_sensor.christmas_lights_schedule', 'on') else 'off' }}"
+        target:
+          entity_id:
+            # ↓↓ replace with your own plugs / switches ↓↓
+            - switch.outdoor_tree
+            - switch.christmas_tree
+            - switch.porch_string_lights

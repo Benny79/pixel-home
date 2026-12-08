@@ -1,0 +1,33 @@
+# =====================================================================
+#  APPLIANCE DONE → PHONE NOTIFICATION  (optional example)
+# ---------------------------------------------------------------------
+#  Pixel Home already pops up a toast when an appliance finishes, but
+#  only while the dashboard is open. This sends a phone notification
+#  from Home Assistant itself, using a smart plug with power monitoring.
+#
+#  WHAT TO CHANGE
+#   1. sensor.washer_power → your plug's power sensor (watts)
+#   2. notify.mobile_app_your_phone → your phone (Settings → Companion app)
+#   3. The 5 W threshold and the 3-minute wait suit most washers;
+#      dryers usually need ~10 W.
+#  Install the same way as christmas-lights.yaml (packages or UI).
+# =====================================================================
+
+automation:
+  - id: washer_done_notify
+    alias: "Washer done - notify"
+    mode: single
+    triggers:
+      - trigger: numeric_state
+        entity_id: sensor.washer_power
+        below: 5
+        for: "00:03:00"
+    conditions:
+      # only if it was actually running (stops a false alert after a restart)
+      - condition: template
+        value_template: "{{ trigger.from_state is not none and trigger.from_state.state not in ['unknown', 'unavailable'] }}"
+    actions:
+      - action: notify.mobile_app_your_phone
+        data:
+          title: "Laundry"
+          message: "The washer is done."
